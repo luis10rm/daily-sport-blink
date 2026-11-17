@@ -696,7 +696,10 @@ export default async function handler(request) {
   const html = await indexResponse.text();
   let body = replaceHead(html, meta);
 
-  if (meta.content) {
+  const ua = request.headers.get("user-agent") || "";
+  const isBot = /bot|crawl|spider|slurp|google|bing|yandex|duckduck|baidu|facebookexternalhit|facebot|twitterbot|linkedin|whatsapp|telegram|discord|slack|embedly|pinterest|preview|lighthouse|headless|curl|wget/i.test(ua) || !ua;
+
+  if (meta.content && isBot) {
     body = body.replace(
       '<div id="root"></div>',
       `<div id="root"><div id="ssr-content">\n${meta.content}\n</div></div>`,
@@ -706,7 +709,7 @@ export default async function handler(request) {
   // The client app still renders normally for people (React takes over the
   // page); the status code only tells crawlers what this URL really is.
   const status = meta.status || 200;
-  const headers = { "Content-Type": "text/html; charset=utf-8" };
+  const headers = { "Content-Type": "text/html; charset=utf-8", Vary: "User-Agent" };
   if (status === 503) {
     headers["Retry-After"] = "120";
     headers["Cache-Control"] = "no-store";
