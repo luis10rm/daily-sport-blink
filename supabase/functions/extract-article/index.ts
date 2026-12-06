@@ -438,6 +438,8 @@ serve(async (req) => {
 
     // Fetch the article HTML
     let html: string;
+    let usedFirecrawl = false;
+    let firecrawlOgImage: string | null = null;
     const response = await fetch(url, { headers: browserHeaders });
 
     if (!response.ok && [403, 503].includes(response.status)) {
@@ -445,7 +447,7 @@ serve(async (req) => {
       const firecrawlKey = Deno.env.get("FIRECRAWL_API_KEY");
       if (firecrawlKey) {
         console.log(`Fallback to Firecrawl for anti-bot bypass (status: ${response.status})`);
-        const fcResponse = await fetch("https://api.firecrawl.dev/v1/scrape", {
+        const fcResponse = await fetch("https://api.firecrawl.dev/v2/scrape", {
           method: "POST",
           headers: {
             Authorization: `Bearer ${firecrawlKey}`,
@@ -455,6 +457,7 @@ serve(async (req) => {
             url,
             formats: ["html"],
             onlyMainContent: false,
+            location: { country: "PL", languages: ["pl"] },
           }),
         });
 
@@ -469,6 +472,8 @@ serve(async (req) => {
 
         const fcData = await fcResponse.json();
         html = fcData.data?.html || "";
+        firecrawlOgImage = fcData.data?.metadata?.ogImage || null;
+        usedFirecrawl = true;
 
         if (!html) {
           console.error("Firecrawl returned empty HTML");
@@ -496,23 +501,22 @@ serve(async (req) => {
       html = await response.text();
     }
     let articleText = extractTextFromHtml(html);
-    const ogImage = extractOgImage(html);
+    let ogImage = extractOgImage(html) || firecrawlOgImage;
 
     // Track extraction metadata for quality warnings
     const originalTextLength = articleText.length;
-    let usedFirecrawl = false;
 
     console.log("Extracted text length:", articleText.length);
     console.log("Found OG image:", ogImage);
 
     // Fallback to Firecrawl when extracted text is too short (JS-rendered pages)
     const MIN_TEXT_LENGTH = 100;
-    if (articleText.length < MIN_TEXT_LENGTH) {
+    if (articleText.length < MIN_TEXT_LENGTH && !usedFirecrawl) {
       const firecrawlKey = Deno.env.get("FIRECRAWL_API_KEY");
       if (firecrawlKey) {
         console.log(`Text too short (${articleText.length} chars), falling back to Firecrawl for JS rendering`);
 
-        const fcResponse = await fetch("https://api.firecrawl.dev/v1/scrape", {
+        const fcResponse = await fetch("https://api.firecrawl.dev/v2/scrape", {
           method: "POST",
           headers: {
             Authorization: `Bearer ${firecrawlKey}`,
@@ -522,6 +526,7 @@ serve(async (req) => {
             url,
             formats: ["html"],
             onlyMainContent: true,
+            location: { country: "PL", languages: ["pl"] },
           }),
         });
 
@@ -531,6 +536,9 @@ serve(async (req) => {
 
           if (firecrawlHtml) {
             articleText = extractTextFromHtml(firecrawlHtml);
+            if (!ogImage) {
+              ogImage = extractOgImage(firecrawlHtml) || fcData.data?.metadata?.ogImage || null;
+            }
             usedFirecrawl = true;
             console.log("Firecrawl rendered text length:", articleText.length);
           } else {
