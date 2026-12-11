@@ -15,6 +15,13 @@
       "when": 1793999718128,
       "tag": "0001_fix_future_post_slug_polish_transliteration",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796983442359,
+      "tag": "0002_add_tech_long_article_type",
+      "breakpoints": true
     }
   ]
 }

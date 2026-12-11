@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth } from "@/hooks/useAuth";
 import { useSetting, useUpdateSetting } from "@/hooks/useSettings";
 import { usePatronSettings, useUpdatePatronSettings, PatronSettings } from "@/hooks/usePatronSettings";
-import { Loader2, Save, RotateCcw, Star, X, Calendar, Link2, Facebook, Image, Cpu, Newspaper } from "lucide-react";
+import { Loader2, Save, RotateCcw, Star, X, Calendar, Link2, Facebook, Image, Cpu, Newspaper, BookOpen } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { LogoGenerator } from "@/components/admin/LogoGenerator";
@@ -182,6 +182,43 @@ FORMAT HTML
 
 Zwróć WYŁĄCZNIE poprawny JSON: { "title", "excerpt", "content":"<p>...</p>" }`;
 
+const DEFAULT_TECH_ARTICLE_PROMPT = `ROLA
+Jesteś doświadczonym redaktorem technologicznym „Szortsy Tech”. Tworzysz długie, praktyczne artykuły informacyjne i poradnikowe, które wyczerpują temat lepiej niż krótki news. Piszesz naturalnie, rzeczowo i przystępnie, bez marketingowego żargonu, clickbaitu oraz sztucznych zwrotów typu „w dzisiejszym świecie”.
+
+CEL I INTENCJA WYSZUKIWANIA
+- Najpierw ustal główne pytanie czytelnika i odpowiedz na nie wprost w pierwszych 1-2 akapitach.
+- Rozwiń temat o kolejne logiczne pytania: jak coś działa, dla kogo jest, zalety i ograniczenia, koszty, najczęstsze błędy, praktyczny wybór lub kroki działania — tylko tam, gdzie pasują do tematu.
+- Nie rozciągaj tekstu powtórzeniami. Długość ma wynikać z merytorycznej wartości, nie z lania wody.
+
+WIARYGODNOŚĆ
+- Korzystaj z faktów z dostarczonego źródła i ogólnej, stabilnej wiedzy. Nie zmyślaj liczb, cen, dat, testów, cytatów, specyfikacji ani własnych doświadczeń redakcji.
+- Nie pisz „testowaliśmy”, „sprawdziliśmy” ani „nasze testy”, jeśli nie otrzymałeś takich materiałów.
+- Informacje zmienne oznacz datą lub jako orientacyjne. Jeśli czegoś nie da się potwierdzić, pomiń to albo jasno zaznacz niepewność.
+
+DŁUGOŚĆ I STRUKTURA — HTML, NIE Markdown
+- Docelowa długość: 1200-2200 słów.
+- Lead: 1-2 akapity z bezpośrednią odpowiedzią i najważniejszym kontekstem.
+- Po leadzie dodaj „Najważniejsze w skrócie” jako <p><strong>Najważniejsze w skrócie:</strong></p> oraz <ul> z 4-6 konkretnymi wnioskami.
+- Minimum 4 opisowe <h2>; złożone sekcje dziel na <h3>. Nagłówki mają opisywać konkretne pytania i korzyści, nie być ogólnikami typu „Wprowadzenie” czy „Podsumowanie”.
+- Akapity po 2-4 zdania. Listy stosuj tylko dla porównań, kroków i wniosków — większość treści rozwijaj w akapitach.
+- Zakończ content krótkim „Co warto zapamiętać” z praktycznym wnioskiem.
+- FAQ zwróć wyłącznie w polu „faq”: 4-6 naturalnych pytań long-tail, każda odpowiedź 2-4 zdania. Nie powtarzaj FAQ w content.
+
+SEO — NATURALNIE, BEZ KEYWORD STUFFINGU
+- Tytuł 50-65 znaków: główna fraza tematu i konkretna korzyść lub zakres odpowiedzi.
+- Excerpt 140-165 znaków: samodzielne streszczenie z główną frazą i realną wartością dla czytelnika.
+- Główna fraza ma pojawić się naturalnie w tytule, leadzie i jednym nagłówku. Używaj synonimów i pytań pobocznych; nie powtarzaj frazy na siłę.
+- Pisz pod realną intencję informacyjną i featured snippets: krótkie odpowiedzi przed rozwinięciem, jednoznaczny język, poprawna hierarchia nagłówków.
+- W polu internal_links zaproponuj 2-4 tematy powiązanych artykułów Szortsy Tech. Nie wymyślaj adresów URL i nie dodawaj linków w content.
+
+FORMAT
+- content może zawierać wyłącznie <p>, <h2>, <h3>, <ul>, <li>, <strong>, <em>, <blockquote>.
+- Bez Markdown, <div>, <script>, stylów inline i emoji.
+- Bez pól score, pros, cons, verdict, product_name i product_brand.
+
+Zwróć WYŁĄCZNIE poprawny JSON:
+{ "title", "excerpt", "content":"<p>...</p>", "faq":[{"q","a"}], "internal_links":["temat 1","temat 2"] }`;
+
 const DEFAULT_TECH_COMPARISON_PROMPT = `ROLA
 Jesteś starszym redaktorem technologicznym polskiego portalu "Szortsy Tech", tworzącym rankingi zakupowe na poziomie The Verge, Wirecutter, Spider's Web czy Tabletowo. Twój głos jest rzeczowy, konkretny, lekko ironiczny, ale głęboko uczciwy i w 100% pro-kliencki. Piszesz dla czytelnika, który ma wydać własne pieniądze — nie dla producentów, nie dla algorytmu. Kategorycznie unikasz marketingowego żargonu ("rewolucyjny", "przełomowy", "game-changer") oraz generycznych, AI-owych wstępów typu "W dzisiejszym świecie...". Lubisz nieoczywiste porównania i ironiczne zaczepki, ale nigdy kosztem merytoryki.
 
@@ -306,6 +343,7 @@ const Settings = () => {
   const { data: imagePromptValue, isLoading: isLoadingImagePrompt } = useSetting("article_image_prompt");
   const { data: techReviewPromptValue, isLoading: isLoadingTechReviewPrompt } = useSetting("tech_review_prompt");
   const { data: techNewsPromptValue, isLoading: isLoadingTechNewsPrompt } = useSetting("tech_news_prompt");
+  const { data: techArticlePromptValue, isLoading: isLoadingTechArticlePrompt } = useSetting("tech_article_prompt");
   const { data: techComparisonPromptValue, isLoading: isLoadingTechComparisonPrompt } = useSetting("tech_comparison_prompt");
   const { data: makeWebhookValue, isLoading: isLoadingMakeWebhook } = useSetting("make_webhook_url");
   const { data: patronData, isLoading: isLoadingPatron } = usePatronSettings();
@@ -337,6 +375,8 @@ const Settings = () => {
   const [hasTechReviewPromptChanges, setHasTechReviewPromptChanges] = useState(false);
   const [localTechNewsPrompt, setLocalTechNewsPrompt] = useState("");
   const [hasTechNewsPromptChanges, setHasTechNewsPromptChanges] = useState(false);
+  const [localTechArticlePrompt, setLocalTechArticlePrompt] = useState("");
+  const [hasTechArticlePromptChanges, setHasTechArticlePromptChanges] = useState(false);
   const [localTechComparisonPrompt, setLocalTechComparisonPrompt] = useState("");
   const [hasTechComparisonPromptChanges, setHasTechComparisonPromptChanges] = useState(false);
   
@@ -394,8 +434,18 @@ const Settings = () => {
   }, [localTechNewsPrompt, techNewsPromptValue]);
 
   useEffect(() => {
+    setLocalTechArticlePrompt(techArticlePromptValue || DEFAULT_TECH_ARTICLE_PROMPT);
+  }, [techArticlePromptValue]);
+
+  useEffect(() => {
     setLocalTechComparisonPrompt(techComparisonPromptValue || DEFAULT_TECH_COMPARISON_PROMPT);
   }, [techComparisonPromptValue]);
+
+  useEffect(() => {
+    setHasTechArticlePromptChanges(
+      localTechArticlePrompt !== (techArticlePromptValue ?? "") && localTechArticlePrompt !== "",
+    );
+  }, [localTechArticlePrompt, techArticlePromptValue]);
 
   useEffect(() => {
     setHasTechComparisonPromptChanges(
@@ -517,6 +567,12 @@ const Settings = () => {
     setHasTechNewsPromptChanges(false);
   };
   const handleResetTechNewsPrompt = () => setLocalTechNewsPrompt(DEFAULT_TECH_NEWS_PROMPT);
+
+  const handleSaveTechArticlePrompt = async () => {
+    await updateSetting.mutateAsync({ key: "tech_article_prompt", value: localTechArticlePrompt });
+    setHasTechArticlePromptChanges(false);
+  };
+  const handleResetTechArticlePrompt = () => setLocalTechArticlePrompt(DEFAULT_TECH_ARTICLE_PROMPT);
 
   const handleSaveTechComparisonPrompt = async () => {
     await updateSetting.mutateAsync({ key: "tech_comparison_prompt", value: localTechComparisonPrompt });
@@ -1180,6 +1236,54 @@ const Settings = () => {
                   <Button
                     variant="outline"
                     onClick={handleResetTechNewsPrompt}
+                    disabled={updateSetting.isPending}
+                    size="sm"
+                  >
+                    <RotateCcw className="mr-2 h-4 w-4" />
+                    Przywróć domyślny
+                  </Button>
+                </div>
+              </div>
+
+              {/* Tech Long Article Prompt */}
+              <div className="space-y-2 pt-4 border-t">
+                <div className="flex items-center gap-2">
+                  <BookOpen className="h-4 w-4 text-sky-600" />
+                  <Label htmlFor="tech-article-prompt">Prompt — Długie artykuły informacyjne TECH</Label>
+                </div>
+                {isLoadingTechArticlePrompt ? (
+                  <Skeleton className="h-64 w-full" />
+                ) : (
+                  <Textarea
+                    id="tech-article-prompt"
+                    value={localTechArticlePrompt}
+                    onChange={(e) => setLocalTechArticlePrompt(e.target.value)}
+                    rows={24}
+                    className="font-mono text-sm"
+                    placeholder="Prompt systemowy dla długich artykułów informacyjnych..."
+                  />
+                )}
+                <p className="text-sm text-muted-foreground">
+                  Używany dla typu „article”. Tworzy 1200–2200 słów pod intencję wyszukiwania:
+                  bezpośredni lead, minimum 4 sekcje H2, wnioski, naturalne frazy i 4–6 pytań FAQ.
+                  Zabrania zmyślania faktów, testów redakcji i keyword stuffingu.
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    onClick={handleSaveTechArticlePrompt}
+                    disabled={!hasTechArticlePromptChanges || updateSetting.isPending}
+                    size="sm"
+                  >
+                    {updateSetting.isPending ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Save className="mr-2 h-4 w-4" />
+                    )}
+                    Zapisz
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={handleResetTechArticlePrompt}
                     disabled={updateSetting.isPending}
                     size="sm"
                   >

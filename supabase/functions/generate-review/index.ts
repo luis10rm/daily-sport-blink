@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { getArticleQualityWarnings } from "./articleQuality.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -45,6 +46,43 @@ Treść 300-600 słów w HTML (NIE Markdown). Sekcje <h2>: Co dokładnie ogłosz
 
 Zwróć WYŁĄCZNIE JSON: { "title", "excerpt", "content":"<p>...</p>" }. Bez score/pros/cons/verdict.`;
 
+const DEFAULT_ARTICLE_SYSTEM_PROMPT = `ROLA
+Jesteś doświadczonym redaktorem technologicznym „Szortsy Tech”. Tworzysz długie, praktyczne artykuły informacyjne i poradnikowe, które wyczerpują temat lepiej niż krótki news. Piszesz naturalnie, rzeczowo i przystępnie, bez marketingowego żargonu, clickbaitu oraz sztucznych zwrotów typu „w dzisiejszym świecie”.
+
+CEL I INTENCJA WYSZUKIWANIA
+- Najpierw ustal główne pytanie czytelnika i odpowiedz na nie wprost w pierwszych 1-2 akapitach.
+- Rozwiń temat o kolejne logiczne pytania: jak coś działa, dla kogo jest, zalety i ograniczenia, koszty, najczęstsze błędy, praktyczny wybór lub kroki działania — tylko tam, gdzie pasują do tematu.
+- Nie rozciągaj tekstu powtórzeniami. Długość ma wynikać z merytorycznej wartości, nie z lania wody.
+
+WIARYGODNOŚĆ
+- Korzystaj z faktów z dostarczonego źródła i ogólnej, stabilnej wiedzy. Nie zmyślaj liczb, cen, dat, testów, cytatów, specyfikacji ani własnych doświadczeń redakcji.
+- Nie pisz „testowaliśmy”, „sprawdziliśmy” ani „nasze testy”, jeśli nie otrzymałeś takich materiałów.
+- Informacje zmienne oznacz datą lub jako orientacyjne. Jeśli czegoś nie da się potwierdzić, pomiń to albo jasno zaznacz niepewność.
+
+DŁUGOŚĆ I STRUKTURA — HTML, NIE Markdown
+- Docelowa długość: 1200-2200 słów.
+- Lead: 1-2 akapity z bezpośrednią odpowiedzią i najważniejszym kontekstem.
+- Po leadzie dodaj „Najważniejsze w skrócie” jako <p><strong>Najważniejsze w skrócie:</strong></p> oraz <ul> z 4-6 konkretnymi wnioskami.
+- Minimum 4 opisowe <h2>; złożone sekcje dziel na <h3>. Nagłówki mają opisywać konkretne pytania i korzyści, nie być ogólnikami typu „Wprowadzenie” czy „Podsumowanie”.
+- Akapity po 2-4 zdania. Listy stosuj tylko dla porównań, kroków i wniosków — większość treści rozwijaj w akapitach.
+- Zakończ content krótkim „Co warto zapamiętać” z praktycznym wnioskiem.
+- FAQ zwróć wyłącznie w polu „faq”: 4-6 naturalnych pytań long-tail, każda odpowiedź 2-4 zdania. Nie powtarzaj FAQ w content.
+
+SEO — NATURALNIE, BEZ KEYWORD STUFFINGU
+- Tytuł 50-65 znaków: główna fraza tematu i konkretna korzyść lub zakres odpowiedzi.
+- Excerpt 140-165 znaków: samodzielne streszczenie z główną frazą i realną wartością dla czytelnika.
+- Główna fraza ma pojawić się naturalnie w tytule, leadzie i jednym nagłówku. Używaj synonimów i pytań pobocznych; nie powtarzaj frazy na siłę.
+- Pisz pod realną intencję informacyjną i featured snippets: krótkie odpowiedzi przed rozwinięciem, jednoznaczny język, poprawna hierarchia nagłówków.
+- W polu internal_links zaproponuj 2-4 tematy powiązanych artykułów Szortsy Tech. Nie wymyślaj adresów URL i nie dodawaj linków w content.
+
+FORMAT
+- content może zawierać wyłącznie <p>, <h2>, <h3>, <ul>, <li>, <strong>, <em>, <blockquote>.
+- Bez Markdown, <div>, <script>, stylów inline i emoji.
+- Bez pól score, pros, cons, verdict, product_name i product_brand.
+
+Zwróć WYŁĄCZNIE poprawny JSON:
+{ "title", "excerpt", "content":"<p>...</p>", "faq":[{"q","a"}], "internal_links":["temat 1","temat 2"] }`;
+
 const HTML_FORMATTING_RULES = `
 
 WAŻNE — FORMATOWANIE:
@@ -61,9 +99,10 @@ Tytuł 50-65 zn. (fraza "ranking"/"najlepsze"/"TOP" + kategoria + rok), excerpt 
 Zwróć WYŁĄCZNIE JSON: { "title", "excerpt", "verdict" (szybki werdykt: najlepszy ogólnie / jakość-cena / najtaniej / premium), "content":"<p>...</p>", "faq":[{"q","a"}] (3-5 pytań long-tail, odpowiedzi 2-3 zdania), "internal_links":["temat 1","temat 2"], "source_notes":"2-3 zdania" }. Bez score/pros/cons, bez emoji.`;
 
 async function loadPrompts(supabase: any) {
-  const [reviewRes, newsRes, comparisonRes] = await Promise.all([
+  const [reviewRes, newsRes, articleRes, comparisonRes] = await Promise.all([
     supabase.from("settings").select("value").eq("key", "tech_review_prompt").maybeSingle(),
     supabase.from("settings").select("value").eq("key", "tech_news_prompt").maybeSingle(),
+    supabase.from("settings").select("value").eq("key", "tech_article_prompt").maybeSingle(),
     supabase.from("settings").select("value").eq("key", "tech_comparison_prompt").maybeSingle(),
   ]);
   const ensureHtmlRules = (p: string) =>
@@ -73,6 +112,7 @@ async function loadPrompts(supabase: any) {
   return {
     review: ensureHtmlRules(reviewRes.data?.value || DEFAULT_REVIEW_SYSTEM_PROMPT),
     news: ensureHtmlRules(newsRes.data?.value || DEFAULT_NEWS_SYSTEM_PROMPT),
+    article: ensureHtmlRules(articleRes.data?.value || DEFAULT_ARTICLE_SYSTEM_PROMPT),
     comparison: ensureHtmlRules(comparisonRes.data?.value || DEFAULT_COMPARISON_SYSTEM_PROMPT),
   };
 }
@@ -205,8 +245,10 @@ serve(async (req) => {
 
     const body = await req.json();
     const { product, topic, category, source_url } = body;
-    const content_type: "review" | "news" | "comparison" =
-      body.content_type === "news" || body.content_type === "comparison" ? body.content_type : "review";
+    const content_type: "review" | "news" | "article" | "comparison" =
+      body.content_type === "news" || body.content_type === "article" || body.content_type === "comparison"
+        ? body.content_type
+        : "review";
     const subject = (topic ?? product ?? "").toString().trim();
 
     if (!subject && !source_url) {
@@ -237,21 +279,27 @@ serve(async (req) => {
       }
     }
 
+    const isReview = content_type === "review";
     const isNews = content_type === "news";
+    const isArticle = content_type === "article";
     const isComparison = content_type === "comparison";
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY")!,
     );
     const prompts = await loadPrompts(supabaseAdmin);
-    const systemPrompt = isComparison ? prompts.comparison : isNews ? prompts.news : prompts.review;
+    const systemPrompt = prompts[content_type];
     const intro = isComparison
       ? (subject
         ? `Zbuduj ranking / porównanie na temat: ${subject}.`
         : `Zbuduj ranking / porównanie na podstawie poniższego artykułu źródłowego.`)
-      : isNews
-        ? (subject ? `Napisz news technologiczny na temat: ${subject}.` : `Napisz news technologiczny na podstawie poniższego artykułu źródłowego.`)
-        : (subject ? `Napisz recenzję: ${subject}.` : `Napisz recenzję na podstawie poniższego artykułu źródłowego.`);
+      : isArticle
+        ? (subject
+          ? `Napisz długi, pogłębiony artykuł informacyjny na temat: ${subject}.`
+          : `Napisz długi, pogłębiony artykuł informacyjny na podstawie poniższego artykułu źródłowego.`)
+        : isNews
+          ? (subject ? `Napisz news technologiczny na temat: ${subject}.` : `Napisz news technologiczny na podstawie poniższego artykułu źródłowego.`)
+          : (subject ? `Napisz recenzję: ${subject}.` : `Napisz recenzję na podstawie poniższego artykułu źródłowego.`);
 
     const now = new Date();
     const currentYear = now.getFullYear();
@@ -264,7 +312,7 @@ serve(async (req) => {
       : "";
 
     // Reviews of places (hotels, trips) also get structured practical info.
-    const placeRules = (!isNews && !isComparison)
+    const placeRules = isReview
       ? `\n\nINFORMACJE PRAKTYCZNE (tylko recenzje miejsc: hotele, resorty, wyjazdy):\n- Jeśli recenzja dotyczy MIEJSCA, dodaj do JSON pole "practical_info": { "address", "map_url", "price_from", "parking", "season", "best_for", "travel", "website", "amenities":[3-8 krótkich haseł] }.\n- Wypełniaj wyłącznie wartościami potwierdzonymi w źródle; pola bez danych pomiń (nie zmyślaj adresów, cen ani linków).\n- Wartości krótkie, rzeczowe, po polsku (np. "od 450 zł/noc w sezonie").\n- Jeśli recenzja dotyczy sprzętu, NIE dodawaj tego pola.`
       : "";
 
@@ -296,7 +344,7 @@ serve(async (req) => {
       return res;
     };
 
-    let aiResponse = await callAi(isComparison ? 30000 : 12000);
+    let aiResponse = await callAi(isComparison || isArticle ? 30000 : 12000);
 
 
     if (!aiResponse.ok) {
@@ -327,7 +375,7 @@ serve(async (req) => {
     const isEmpty = !raw || raw.trim() === "" || raw.trim() === "{}";
     if ((finishReason === "error" || finishReason === "length" || isEmpty) && scraped?.text) {
       console.warn("[ai] retrying with shorter context");
-      aiResponse = await callAi(isComparison ? 15000 : 6000);
+      aiResponse = await callAi(isComparison || isArticle ? 15000 : 6000);
 
       if (aiResponse.ok) {
         aiJson = await aiResponse.json();
@@ -365,6 +413,24 @@ serve(async (req) => {
       parsed.product_brand = null;
       parsed.product_name = null;
       parsed.faq = [];
+    } else if (isArticle) {
+      parsed.score = null;
+      parsed.pros = [];
+      parsed.cons = [];
+      parsed.verdict = null;
+      parsed.product_brand = null;
+      parsed.product_name = null;
+      const rawFaq = Array.isArray(parsed.faq) ? parsed.faq : [];
+      parsed.faq = rawFaq
+        .map((item: any) => ({
+          q: String(item?.q ?? item?.question ?? "").trim(),
+          a: String(item?.a ?? item?.answer ?? "").trim(),
+        }))
+        .filter((item: any) => item.q && item.a)
+        .slice(0, 8);
+      parsed.internal_links = Array.isArray(parsed.internal_links)
+        ? parsed.internal_links.map((s: any) => String(s)).filter(Boolean).slice(0, 4)
+        : [];
     } else if (isComparison) {
       parsed.score = null;
       parsed.pros = [];
@@ -416,6 +482,10 @@ serve(async (req) => {
         parsed.title = parsed.title.replace(/\b20\d{2}\b/g, String(currentYear));
         warnings.push(`Tytuł zawierał rok ${staleYear} — poprawiono na ${currentYear}. Sprawdź też daty i ceny w treści.`);
       }
+    }
+
+    if (isArticle) {
+      warnings.push(...getArticleQualityWarnings(parsed.content, parsed.faq));
     }
 
     if (isComparison) {

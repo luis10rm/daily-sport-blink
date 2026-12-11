@@ -50,7 +50,7 @@ export interface Review {
   published_at: string | null;
   source_url: string | null;
   is_ai_generated: boolean;
-  content_type: "review" | "news" | "comparison";
+  content_type: "review" | "news" | "article" | "comparison";
   is_topic_of_day: boolean;
   is_community_requested: boolean;
   review_request_id: string | null;

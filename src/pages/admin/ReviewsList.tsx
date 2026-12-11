@@ -33,7 +33,7 @@ const ReviewsList = () => {
   const del = useDeleteReview();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState<"all" | "review" | "news" | "comparison">("all");
+  const [typeFilter, setTypeFilter] = useState<"all" | "review" | "news" | "article" | "comparison">("all");
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const matchesSearch = (r: { title: string; product_name: string | null; product_brand: string | null }) =>
@@ -49,6 +49,7 @@ const ReviewsList = () => {
     all: reviews?.length ?? 0,
     review: reviews?.filter((r) => r.content_type === "review").length ?? 0,
     news: reviews?.filter((r) => r.content_type === "news").length ?? 0,
+    article: reviews?.filter((r) => r.content_type === "article").length ?? 0,
     comparison: reviews?.filter((r) => r.content_type === "comparison").length ?? 0,
   };
 
@@ -56,6 +57,7 @@ const ReviewsList = () => {
     { value: "all" as const, label: "Wszystkie" },
     { value: "review" as const, label: "Recenzje" },
     { value: "news" as const, label: "Newsy" },
+    { value: "article" as const, label: "Artykuły" },
     { value: "comparison" as const, label: "Porównania" },
   ];
 
@@ -65,7 +67,7 @@ const ReviewsList = () => {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold font-heading">Tech</h1>
-            <p className="text-muted-foreground">Recenzje, newsy i porównania technologiczne</p>
+            <p className="text-muted-foreground">Recenzje, newsy, artykuły informacyjne i porównania technologiczne</p>
           </div>
           <Link to="/admin/recki/new">
             <Button>
@@ -150,7 +152,7 @@ const ReviewsList = () => {
                       <TableCell>
                         <Badge
                           variant={
-                            r.content_type === "news"
+                            r.content_type === "news" || r.content_type === "article"
                               ? "outline"
                               : r.content_type === "comparison"
                                 ? "default"
@@ -159,9 +161,11 @@ const ReviewsList = () => {
                         >
                           {r.content_type === "news"
                             ? "News"
-                            : r.content_type === "comparison"
-                              ? "Porównanie"
-                              : "Recenzja"}
+                            : r.content_type === "article"
+                              ? "Artykuł"
+                              : r.content_type === "comparison"
+                                ? "Porównanie"
+                                : "Recenzja"}
                         </Badge>
                       </TableCell>
 

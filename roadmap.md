@@ -23,3 +23,8 @@
 - [x] Load 12 posts per request, including category-filtered requests; add a manual 12-post load-more button.
 - [x] Place Tech/Pozytywne after the sixth card and remove the floating scroll counter without changing cards or ads.
 - [x] Run focused tests and verify desktop/mobile loading, filtering and section placement.
+
+# Długi artykuł informacyjny Tech
+- [ ] Dodać czwarty typ treści w generatorze, edytorze i liście artykułów Tech.
+- [ ] Dodać wartościowy SEO prompt oraz jego edycję i resetowanie w ustawieniach.
+- [ ] Sprawdzić zapis typu, generowanie i wyświetlanie bez zmian dla pozostałych typów.

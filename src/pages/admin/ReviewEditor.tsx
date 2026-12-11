@@ -42,7 +42,7 @@ import { generateSlug } from "@/lib/utils";
 // Existing reviews hydrate with slugTouched=true, so this only affects new URLs.
 const slugify = (s: string) => generateSlug(s).slice(0, 80).replace(/-+$/g, "");
 
-type ContentType = "review" | "news" | "comparison";
+type ContentType = "review" | "news" | "article" | "comparison";
 
 const CONTENT_TYPES: {
   value: ContentType;
@@ -74,6 +74,17 @@ const CONTENT_TYPES: {
     aiPlaceholder: "np. Apple ogłasza iOS 19 z nowym AI",
     aiButton: "Wygeneruj news",
     aiHint: "AI napisze krótki, rzeczowy news (300–600 słów) bez oceny i plusów/minusów.",
+  },
+  {
+    value: "article",
+    label: "Artykuł informacyjny",
+    accusative: "artykuł informacyjny",
+    desc: "Pogłębiona treść 1200–2200 słów z FAQ.",
+    aiInputLabel: "Temat artykułu",
+    aiPlaceholder: "np. eSIM — jak działa i kiedy warto go użyć",
+    aiButton: "Wygeneruj artykuł",
+    aiHint:
+      "AI przygotuje dłuższy, merytoryczny artykuł pod intencję wyszukiwania: bez oceny, z nagłówkami H2/H3, praktycznymi wnioskami i FAQ. Prompt SEO edytujesz w Ustawieniach.",
   },
   {
     value: "comparison",
@@ -417,7 +428,7 @@ const ReviewEditor = () => {
             <CardTitle className="text-base">Krok 1 — Typ wpisu</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
               {CONTENT_TYPES.map((opt) => {
                 const active = contentType === opt.value;
                 return (
