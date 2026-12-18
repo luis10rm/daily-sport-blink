@@ -25,6 +25,6 @@
 - [x] Run focused tests and verify desktop/mobile loading, filtering and section placement.
 
 # Długi artykuł informacyjny Tech
-- [ ] Dodać czwarty typ treści w generatorze, edytorze i liście artykułów Tech.
-- [ ] Dodać wartościowy SEO prompt oraz jego edycję i resetowanie w ustawieniach.
-- [ ] Sprawdzić zapis typu, generowanie i wyświetlanie bez zmian dla pozostałych typów.
+- [x] Dodać czwarty typ treści w generatorze, edytorze i liście artykułów Tech.
+- [x] Dodać wartościowy SEO prompt oraz jego edycję i resetowanie w ustawieniach.
+- [x] Sprawdzić zapis typu, generowanie i wyświetlanie bez zmian dla pozostałych typów.
