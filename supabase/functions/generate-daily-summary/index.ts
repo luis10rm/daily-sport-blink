@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { formatPolishDate, warsawDayRange, withDateRules } from "./warsawDay.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -132,9 +133,9 @@ serve(async (req) => {
 
     const { date } = await req.json();
 
-    if (!date) {
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
       return new Response(
-        JSON.stringify({ error: "Date is required" }),
+        JSON.stringify({ error: "Date is required in YYYY-MM-DD format" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -146,14 +147,10 @@ serve(async (req) => {
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    // Calculate start and end of the selected day
-    const selectedDate = new Date(date);
-    const startOfDay = new Date(selectedDate);
-    startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date(selectedDate);
-    endOfDay.setHours(23, 59, 59, 999);
+    // News are selected by PUBLICATION day in Polish time (Europe/Warsaw), not by UTC day.
+    const { startIso, endIso } = warsawDayRange(date);
 
-    console.log(`Fetching posts between ${startOfDay.toISOString()} and ${endOfDay.toISOString()}`);
+    console.log(`Fetching posts published between ${startIso} and ${endIso} (Europe/Warsaw day ${date})`);
 
     // Fetch posts for the selected day
     const { data: posts, error: postsError } = await supabase
@@ -168,8 +165,12 @@ serve(async (req) => {
           slug
         )
       `)
-      .gte("published_at", startOfDay.toISOString())
-      .lte("published_at", endOfDay.toISOString())
+      .eq("channel", "sport")
+      .eq("is_hidden", false)
+      // An already published summary of that day is not news to summarise again.
+      .not("tags", "cs", '{"podsumowanie dnia"}')
+      .gte("published_at", startIso)
+      .lt("published_at", endIso)
       .order("published_at", { ascending: true });
 
     if (postsError) {
@@ -214,6 +215,9 @@ FORMATOWANIE (OBOWIĄZKOWE):
       }
     }
 
+    // Publication date must never be read as the date of the described events.
+    summaryPrompt = withDateRules(summaryPrompt);
+
     // Prepare context for AI
     const postsContext = posts.map((p: any) => ({
       slug: p.slug,
@@ -232,13 +236,10 @@ FORMATOWANIE (OBOWIĄZKOWE):
       postsByCategory[cat].push(post);
     }
 
-    const formattedDate = new Date(date).toLocaleDateString("pl-PL", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    });
+    const formattedDate = formatPolishDate(date);
 
-    const userMessage = `Data: ${formattedDate}
+    const userMessage = `Data publikacji newsów (czas polski): ${formattedDate}
+Uwaga: to data publikacji, a NIE data opisywanych wydarzeń. Daty wydarzeń bierz wyłącznie z tytułów i opisów newsów.
 Liczba newsów: ${posts.length}
 Kategorie: ${Object.keys(postsByCategory).join(", ")}
 
@@ -339,7 +340,7 @@ ${JSON.stringify(postsContext, null, 2)}`;
     }
 
     // Add footer with generation info
-    const footer = `<p style="margin-top: 2rem; padding-top: 1rem; border-top: 1px solid currentColor; opacity: 0.7; font-size: 0.875rem;"><em>Artykuł wygenerowany automatycznie na podstawie ${posts.length} newsów z dnia ${formattedDate}.</em></p>`;
+    const footer = `<p style="margin-top: 2rem; padding-top: 1rem; border-top: 1px solid currentColor; opacity: 0.7; font-size: 0.875rem;"><em>Artykuł wygenerowany automatycznie na podstawie ${posts.length} newsów opublikowanych ${formattedDate}.</em></p>`;
     result.content = (result.content || "") + footer;
 
     // Ensure suggested_tags includes "podsumowanie dnia"

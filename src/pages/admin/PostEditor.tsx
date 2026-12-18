@@ -4,6 +4,7 @@ import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { toDateTimeLocal, toLocalDate } from "@/lib/dateTimeLocal";
 import { RichTextEditor } from "@/components/admin/RichTextEditor";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { ImageSourceSection } from "@/components/admin/ImageSourceSection";
@@ -156,7 +157,7 @@ const PostEditor = () => {
   const [pendingSubmit, setPendingSubmit] = useState<PostFormData | null>(null);
 
   // Get current date/time formatted for datetime-local input
-  const getCurrentDateTime = () => new Date().toISOString().slice(0, 16);
+  const getCurrentDateTime = () => toDateTimeLocal(new Date());
 
   const form = useForm<PostFormData>({
     resolver: zodResolver(postSchema),
@@ -191,7 +192,7 @@ const PostEditor = () => {
       if (prefillData.tags) form.setValue("tags", prefillData.tags);
       
       // Set internal source URL for AI-generated summary posts
-      const summaryDate = prefillData.date || new Date().toISOString().slice(0, 10);
+      const summaryDate = prefillData.date || toLocalDate(new Date());
       form.setValue("source_url", `https://szortsy.pl/podsumowanie/${summaryDate}`);
       
       // Set unique daily summary image
@@ -264,7 +265,7 @@ const PostEditor = () => {
         tags: post.tags?.join(", ") || "",
         is_sponsored: post.is_sponsored,
         is_news_of_day: post.is_news_of_day,
-        published_at: new Date(post.published_at).toISOString().slice(0, 16),
+        published_at: toDateTimeLocal(new Date(post.published_at)),
       });
     }
   }, [post, form]);

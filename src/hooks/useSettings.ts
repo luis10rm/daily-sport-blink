@@ -1,3 +1,4 @@
+import { toLocalDate } from "@/lib/dateTimeLocal";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -146,7 +147,8 @@ export const useGenerateArticleImage = () => {
 export const useGenerateDailySummary = () => {
   return useMutation({
     mutationFn: async (date: Date): Promise<DailySummaryResult> => {
-      const dateString = date.toISOString().split("T")[0];
+      // Calendar day as the editor sees it, not the UTC day (which is the previous day after local midnight).
+      const dateString = toLocalDate(date);
       
       const { data, error } = await supabase.functions.invoke("generate-daily-summary", {
         body: { date: dateString },
