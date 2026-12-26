@@ -1,3 +1,4 @@
+import type { CarReview } from "@/lib/carReview";
 import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -37,6 +38,7 @@ export interface Review {
   cons: string[];
   faq: { q: string; a: string }[];
   practical_info: Record<string, any>;
+  car_review?: CarReview;
   gallery_captions: string[];
 
   gallery: string[];

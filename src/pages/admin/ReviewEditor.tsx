@@ -1,3 +1,5 @@
+import { CarReviewEditor } from "@/components/admin/CarReviewEditor";
+import { isCarReview, normalizeCarReview, safeCarUrl } from "@/lib/carReview";
 import { normalizePracticalInfo, cleanPracticalInfo } from "@/lib/practicalInfo";
 import { optimizeImageUrl } from "@/lib/imageUrl";
 import { useEffect, useRef, useState } from "react";
@@ -134,6 +136,7 @@ const ReviewEditor = () => {
   });
   const contentType = (form.content_type ?? "review") as ContentType;
   const isReview = contentType === "review";
+  const isCar = isCarReview(contentType, categories.find(c => c.id === form.category_id)?.slug);
   const isComparison = contentType === "comparison";
   const typeMeta = CONTENT_TYPES.find((t) => t.value === contentType) ?? CONTENT_TYPES[0];
   const [slugTouched, setSlugTouched] = useState(false);
@@ -266,6 +269,14 @@ const ReviewEditor = () => {
       toast.error("Tytuł i slug są wymagane");
       return;
     }
+    const car = normalizeCarReview(form.car_review);
+    if (isCar && car.partnerEnabled) {
+      if (!car.dealerName) { toast.error("Podaj nazwę salonu udostępniającego samochód"); return; }
+      for (const key of ["testDriveUrl", "stockUrl", "mapUrl"] as const) {
+        if (car[key] && !safeCarUrl(car[key])) { toast.error("Linki salonu muszą zaczynać się od https:// lub http://"); return; }
+      }
+      if (car.exclusive && !safeCarUrl(car.testDriveUrl || car.stockUrl)) { toast.error("Wyłączność wymaga linku do jazdy próbnej lub oferty salonu"); return; }
+    }
     // External cover images are copied into our storage so they get WebP/srcset
     // treatment and never break when the source removes the file.
     const mirroredCover = await mirrorExternalImage(form.cover_image_url);
@@ -280,6 +291,7 @@ const ReviewEditor = () => {
       faq: faqItems
         .map((item) => ({ q: (item.q ?? "").trim(), a: (item.a ?? "").trim() }))
         .filter((item) => item.q && item.a),
+      car_review: car,
       practical_info: cleanPracticalInfo(normalizePracticalInfo(form.practical_info)),
       gallery_captions: (form.gallery ?? []).map((_, i) => (form.gallery_captions ?? [])[i] ?? ""),
       status: publish ? "published" : form.status ?? "draft",
@@ -891,6 +903,8 @@ const ReviewEditor = () => {
           </CardContent>
         </Card>
         )}
+
+        {isCar && <CarReviewEditor value={form.car_review} onChange={value => set("car_review", value)} />}
 
         {/* Practical info (places / travel) */}
         <Card>

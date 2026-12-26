@@ -1,3 +1,5 @@
+import { CarPartnerNote, CarSpecs, CarDealerCard, CarDealerBanner, CarReviewBody } from "@/components/recki/CarReviewDetails";
+import { isCarReview, normalizeCarReview, hasCarPartner, carExclusive } from "@/lib/carReview";
 import { optimizeImageUrl } from "@/lib/imageUrl";
 import { OptimizedImage } from "@/components/OptimizedImage";
 import { useEffect, useState } from "react";
@@ -137,6 +139,9 @@ const ReckiReview = () => {
     );
   }
 
+  const isCar = isCarReview(review.content_type, review.category?.slug);
+  const car = normalizeCarReview(review.car_review);
+  const exclusive = isCar && carExclusive(car);
   const gallery = review.gallery ?? [];
   const practicalInfo = practicalRaw;
   const captions = normalizeCaptions((review as any).gallery_captions);
@@ -175,7 +180,7 @@ const ReckiReview = () => {
             )}
           </nav>
 
-          {renderBanner(articleTopBanner, "mb-6")}
+          {exclusive ? <CarDealerBanner car={car}/> : renderBanner(articleTopBanner, "mb-6")}
 
 
           <header className="mb-6">
@@ -202,6 +207,8 @@ const ReckiReview = () => {
               <p className="mt-4 text-lg text-muted-foreground">{review.excerpt}</p>
             )}
           </header>
+
+          {isCar && <CarPartnerNote car={car}/>}
 
           {/* Score + Verdict box */}
           {(review.score !== null || review.verdict) && (
@@ -256,6 +263,8 @@ const ReckiReview = () => {
             </div>
           )}
 
+          {isCar && <CarSpecs car={car}/>}
+
           {/* Pros / Cons */}
           {(review.pros?.length > 0 || review.cons?.length > 0) && (
             <section className="mb-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -293,12 +302,12 @@ const ReckiReview = () => {
           )}
 
           {/* Content */}
-          {review.content && (
+          {review.content && (isCar && hasCarPartner(car) ? <CarReviewBody html={sanitizePastedHtml(review.content)} car={car}/> : (
             <div
               className="prose prose-lg dark:prose-invert max-w-none mb-8"
               dangerouslySetInnerHTML={{ __html: sanitizePastedHtml(review.content) }}
             />
-          )}
+          ))}
 
           {/* Gallery — masonry, keeps each photo's natural proportions */}
           {gallery.length > 0 && (
@@ -341,7 +350,7 @@ const ReckiReview = () => {
 
 
           {/* Inline banner */}
-          {inlineBanner && (
+          {!exclusive && inlineBanner && (
             <div className="my-8">
               <SponsorBanner
                 bannerId={inlineBanner.id}
@@ -381,12 +390,13 @@ const ReckiReview = () => {
             </section>
           )}
 
-          {renderBanner(articleBottomBanner, "mt-10")}
+          {isCar && <CarDealerCard car={car}/>}
+          {exclusive ? <CarDealerBanner car={car}/> : renderBanner(articleBottomBanner, "mt-10")}
         </article>
       </main>
 
       {/* Sticky mobile banner */}
-      {stickyMobileBanner && (
+      {!exclusive && stickyMobileBanner && (
         <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-background/95 backdrop-blur sm:hidden">
           <div className="container py-2">
             <SponsorBanner

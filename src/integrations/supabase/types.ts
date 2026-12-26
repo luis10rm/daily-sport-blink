@@ -664,6 +664,7 @@ export type Database = {
       reviews: {
         Row: {
           author_id: string | null
+          car_review: NonNullable<Json>
           category_id: string | null
           cons: string[]
           content: string | null
@@ -699,6 +700,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           author_id?: string | null
+          car_review?: NonNullable<Json>
           category_id?: string | null
           cons?: string[]
           content?: string | null
@@ -733,6 +735,7 @@ export type Database = {
         }
         Update: {
           author_id?: string | null
+          car_review?: NonNullable<Json>
           category_id?: string | null
           cons?: string[]
           content?: string | null
